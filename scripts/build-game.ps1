@@ -105,7 +105,7 @@ foreach ($name in @('main.cpp', 'sdl_paths.cpp', 'host_paths.h', 'local_profile.
     Copy-Item -LiteralPath (Join-Path $repo "runtime-probe\native\$name") `
         -Destination (Join-Path $stageSource $name) -Force
 }
-foreach ($name in @('stfs.cpp', 'stfs_devoptab.cpp', 'game_image.cpp', 'package_search.cpp', 'cmz_root_devoptab.cpp')) {
+foreach ($name in @('stfs.cpp', 'stfs_devoptab.cpp', 'game_image.cpp', 'package_search.cpp', 'cmz_root_devoptab.cpp', 'cmz_rust.cpp')) {
     Copy-Item -LiteralPath (Join-Path $repo "source\$name") `
         -Destination (Join-Path $stageSource $name) -Force
 }
@@ -515,6 +515,23 @@ if ($makefileText -notmatch 'castleminerZ-nx: FNA native stack') {
         "-lFNA3D -lmojoshader -lFAudio -lavcodec -lswresample -lavutil -ldav1d -lz " +
         "-lSDL2 -lEGL -lglad -lglapi -ldrm_nouveau -lstdc++ -lm -lnx`n"
     [IO.File]::AppendAllText($makefile, $nativeLibs, (New-Object Text.UTF8Encoding($false)))
+}
+
+# The Rust core (rust/cmz-core) replaces the C++ STFS and game-image
+# implementation when its Switch archive exists; scripts/build-rust-core.sh
+# produces it. Without the archive the copied cmz_rust.cpp compiles to nothing
+# and the C++ core is used exactly as before.
+$rustArchive = Join-Path $repo 'rust\target\aarch64-nintendo-switch-freestanding\release\libcmz_core_ffi.a'
+if (Test-Path -LiteralPath $rustArchive -PathType Leaf) {
+    $msysRustArchive = ConvertTo-MsysPath $rustArchive
+    $rustCore = "`n# castleminerZ-nx: Rust package core (rust/cmz-core)`n" +
+        "CXXFLAGS += -DCMZ_RUST_CORE`n" +
+        "LIBS += $msysRustArchive`n"
+    [IO.File]::AppendAllText($makefile, $rustCore, (New-Object Text.UTF8Encoding($false)))
+    Write-Host "Linking the Rust package core: $rustArchive"
+}
+else {
+    Write-Host "Rust package core archive not present; using the C++ package core."
 }
 
 # The performance monitor (FNA3D timing), the SDL audio hooks and the Switch

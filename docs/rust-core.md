@@ -60,9 +60,12 @@ cargo test --manifest-path rust/Cargo.toml -p cmz-core
   when `rust/target/aarch64-nintendo-switch-freestanding/release/libcmz_core_ffi.a`
   exists, and falls back to the C++ core otherwise. `CMZ_RUST_CORE=0` or `=1`
   forces the choice.
-- **Game NRO (`scripts/build-game.ps1`):** the Switch archive has to be built on
-  the build PC first (see below) and then linked into the staged mono-nx host
-  the same way the FNA libraries are added to its `LIBS`.
+- **Game NRO (`scripts/build-game.ps1`):** run `./scripts/build-rust-core.sh`
+  once on the build PC (WSL is fine). If
+  `rust/target/aarch64-nintendo-switch-freestanding/release/libcmz_core_ffi.a`
+  exists, the script adds `-DCMZ_RUST_CORE` and the archive to the staged
+  mono-nx `Makefile`, the same way it adds the FNA libraries. Without the
+  archive nothing changes and the C++ core is used.
 
 The two implementations are intentionally interchangeable, so a package that
 fails with one core can be diagnosed by rebuilding with the other.
@@ -109,3 +112,6 @@ fails with one core can be diagnosed by rebuilding with the other.
   been run on hardware or in Eden from this branch yet.
 - MSVC linking of the Rust archive is untested; the C++ core remains the
   fallback there (`-DCMZ_RUST_CORE=OFF`).
+- The `build-game.ps1` hook was written but could not be executed here (no
+  Windows/PowerShell host). It is guarded by the archive's presence, so a build
+  without `scripts/build-rust-core.sh` takes the same C++ path as before.
