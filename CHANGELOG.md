@@ -26,6 +26,9 @@ in [`JOURNEY.md`](JOURNEY.md) and [`docs/performance.md`](docs/performance.md).
   [`docs/performance.md`](docs/performance.md) are mostly GPU wait, so a lower
   scale trades sharpness for frame time without a rebuild.
 
+An NRO built with this branch (Rust core linked, Python build orchestration)
+was tested by the owner and works.
+
 ### Changed
 
 - **Build orchestration is Python 3.** `buildtool/` replaces the PowerShell

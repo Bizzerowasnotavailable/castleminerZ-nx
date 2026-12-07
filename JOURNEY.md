@@ -201,10 +201,11 @@ the game, so that is what moved.
   bytes). The build log names `libcmz_core_ffi.a` in the link, and the ELF and
   NRO keep `cmz_core::stfs::Package` symbols and the crate's panic strings, so
   the binary really carries the Rust core and not the C++ fallback.
-- **Not verified:** that NRO has not been run yet, on the owner's console or in
-  Eden, so there is no hardware performance number. The game is GPU-bound on
-  retail hardware (`docs/performance.md`), so this is an I/O and lookup
-  improvement, not a frame-rate fix. See
+- **Verified (owner test):** an NRO built with this branch runs on the owner's
+  console. The build linked the Rust core, and the owner reports that the game
+  works. There is still no hardware performance number, and the game is
+  GPU-bound on retail hardware (`docs/performance.md`), so this remains an I/O
+  and lookup improvement, not a frame-rate fix. See
   [`docs/rust-core.md`](docs/rust-core.md).
 
 ### GPU-bound frame times and a render-scale setting (December 7, 2026)
