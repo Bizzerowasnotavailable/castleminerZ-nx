@@ -121,6 +121,13 @@ This builds and tests `cmztool`, which lists, verifies and privately extracts
 package files (`cmztool list|verify|extract <package> ...`). Keep extracted
 files in the ignored `private/` folder.
 
+The STFS package reader, the package-validation checks and the path lookups
+under the game also have a Rust implementation in [`rust/`](rust), linked
+through a C ABI by `source/cmz_rust.cpp`. It is used automatically when `cargo`
+is on `PATH`; `-DCMZ_RUST_CORE=OFF` builds the C++ version, and
+`./scripts/build-rust-core.sh` also cross-compiles it for the Switch. See
+[`docs/rust-core.md`](docs/rust-core.md).
+
 - **Dependencies:** mono-nx, FNA, FNA3D, FAudio and .NET for WSL are pinned in
   `dependencies.lock.json`. `scripts/setup-dependencies.ps1` fetches them
   outside the repository.
@@ -141,6 +148,8 @@ files in the ignored `private/` folder.
 - [`JOURNEY.md`](JOURNEY.md): the project log, measurements and open work.
 - [`docs/installation.md`](docs/installation.md): preparing, installing and
   troubleshooting.
+- [`docs/rust-core.md`](docs/rust-core.md): what the Rust core replaces, how to
+  build it and how to switch back to the C++ version.
 - [`docs/performance.md`](docs/performance.md): `perf.log`, the profiler and
   hardware findings.
 - [`docs/architecture.md`](docs/architecture.md),

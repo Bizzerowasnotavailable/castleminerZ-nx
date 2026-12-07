@@ -1,0 +1,13 @@
+[package]
+name = "cmz-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "STFS package access, package discovery and game image inspection for castleminerZ-nx"
+license = "MIT"
+
+[lib]
+name = "cmz_core"
+# A plain rlib: cargo test builds it with the standard harness, and the C ABI
+# archive in ../cmz-core-ffi links it into the C++ host.
+crate-type = ["rlib"]

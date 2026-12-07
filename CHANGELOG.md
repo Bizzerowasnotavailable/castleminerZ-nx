@@ -8,6 +8,19 @@ in [`JOURNEY.md`](JOURNEY.md) and [`docs/performance.md`](docs/performance.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Rust core for the package layer** (branch `rust`). `rust/cmz-core` replaces
+  the C++ STFS reader and game-image inspection: same header/file-table parsing,
+  same block-mapped range reads and 64 KiB stdio buffering, with indexed path
+  lookups instead of a scan per resolve. `rust/cmz-core-ffi` exposes it through
+  a C ABI to `source/cmz_rust.cpp`, so the devoptab, the bootstrap NRO, the
+  runtime host and `cmztool` are unchanged. CMake selects it when `cargo` is
+  available (`-DCMZ_RUST_CORE=OFF` for the C++ core); `make` links the Switch
+  archive once `scripts/build-rust-core.sh` has built it. The game itself is not
+  rewritten: it is the user's own IL and is never redistributed. See
+  [`docs/rust-core.md`](docs/rust-core.md).
+
 ### Changed
 
 - **hbmenu icon by default.** `prepare-game.ps1` now reads the game's icon from

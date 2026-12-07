@@ -19,6 +19,9 @@
 *.pdb
 *.fxb
 
+# Rust build output
+/rust/target/
+
 # User-owned game data and generated derivatives
 /private/
 /game/

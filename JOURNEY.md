@@ -155,6 +155,50 @@ Build a playable Nintendo Switch port of CastleMiner Z using Xbox 360 GOD/STFS p
 
 ## Current Runtime State
 
+### Rust core for the package layer (December 7, 2026, branch `rust`)
+
+The owner asked for a Rust rewrite "wherever possible" for performance. The game
+itself cannot be rewritten: CastleMiner Z is IL-only managed code that comes
+from the user's own STFS package, and a decompiled rewrite cannot be shipped.
+What is project code and runs on every asset access is the native layer under
+the game, so that is what moved.
+
+- **`rust/cmz-core`** (`no_std` + `alloc`, no third-party crates) replaces
+  `source/stfs.cpp` and `source/game_image.cpp`: STFS header and file-table
+  parsing, the block-mapped range reader with run coalescing and the 64 KiB
+  stdio buffer, extraction, and the package-validation checks (known files,
+  IL-only PE/COM-descriptor inspection, Content directory discovery).
+- **Path lookup is indexed.** The C++ core scanned every entry per lookup; the
+  Rust core keeps `BTreeMap` indexes for exact and ASCII-folded paths, first
+  entry wins, which is what the scan returned. The devoptab resolves a path on
+  every `stat`, `open` and content read.
+- **`rust/cmz-core-ffi`** is the only `staticlib` and exports the C ABI that
+  `source/cmz_rust.cpp` uses to implement `cmz::StfsPackage`,
+  `cmz::inspect_game_image` and `cmz::content_directory_path`. Headers, the
+  devoptab, the bootstrap NRO, the runtime host and `cmztool` are unchanged.
+- **Selection:** CMake uses the Rust core when `cargo` is on `PATH`
+  (`-DCMZ_RUST_CORE=OFF` for the C++ one); the repository `Makefile` links the
+  Switch archive when `scripts/build-rust-core.sh` has produced it, otherwise the
+  C++ core; `CMZ_RUST_CORE=0|1` forces the choice. `source/stfs.cpp` and
+  `source/game_image.cpp` compile to nothing when the Rust core is selected.
+- **Verified (host):** `cargo test -p cmz-core` (12 synthetic-package tests,
+  including hash-table boundary and chunked reads, every rejection path, and a
+  native-executable rejection); the unchanged `tests/stfs_tests.cpp` suite
+  passes against **both** cores; `cmztool list|verify|extract` builds and runs
+  against both; the Switch archive builds for
+  `aarch64-nintendo-switch-freestanding` (nightly `build-std=core,alloc`),
+  with only newlib symbols left undefined; a 64 MiB extract is byte-identical
+  between the cores (same SHA-256).
+- **Measured (host, x86_64, 239-entry table, 71,100 lookups):** exact path
+  lookup 262 ns -> 62 ns, case-insensitive hit 1559 ns -> 142 ns, miss
+  222 ns -> 182 ns. Sequential reads are unchanged (12 ms for 64 MiB from the
+  page cache with either core), so the gain is in path resolution, not bytes.
+- **Not verified:** no NRO built with the Rust core has been run on the owner's
+  console or in Eden yet, so there is no hardware performance number. The game
+  is GPU-bound on retail hardware (`docs/performance.md`), so this is an I/O and
+  lookup improvement, not a frame-rate fix. See
+  [`docs/rust-core.md`](docs/rust-core.md).
+
 ### Audio fix and SaltyNX frame rate, 0.5.2 (November 22, 2026)
 
 The owner asked for both after the 0.5.1 hardware test. The workflow was to

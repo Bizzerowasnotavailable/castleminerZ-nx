@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["cmz-core", "cmz-core-ffi"]
+
+# The core is linked into C++ binaries (host tools, the bootstrap NRO and the
+# static-AOT game host), so optimise it and keep the code in one unit.
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

@@ -1,0 +1,14 @@
+[package]
+name = "cmz-core-ffi"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "C ABI archive of cmz-core for the castleminerZ-nx C++ host"
+license = "MIT"
+
+[lib]
+name = "cmz_core_ffi"
+crate-type = ["staticlib"]
+
+[dependencies]
+cmz-core = { path = "../cmz-core" }

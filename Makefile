@@ -28,6 +28,23 @@ LDFLAGS      := -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(not
 LIBS         := -lnx
 LIBDIRS      := $(PORTLIBS) $(LIBNX)
 
+# The Rust core (rust/cmz-core) replaces the C++ STFS and game-image
+# implementation when its Switch archive exists. Build it with
+# scripts/build-rust-core.sh; without the archive the C++ core is used
+# unchanged. CMZ_RUST_CORE=0 or 1 forces the choice.
+CMZ_RUST_ARCHIVE := $(CURDIR)/rust/target/aarch64-nintendo-switch-freestanding/release/libcmz_core_ffi.a
+ifeq ($(strip $(CMZ_RUST_CORE)),)
+  ifeq ($(wildcard $(CMZ_RUST_ARCHIVE)),)
+    CMZ_RUST_CORE := 0
+  else
+    CMZ_RUST_CORE := 1
+  endif
+endif
+ifeq ($(CMZ_RUST_CORE),1)
+  CXXFLAGS += -DCMZ_RUST_CORE
+  LIBS     += $(CMZ_RUST_ARCHIVE)
+endif
+
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 
 export OUTPUT := $(CURDIR)/$(TARGET)

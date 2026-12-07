@@ -31,7 +31,13 @@ public:
     bool open(const std::string& path, std::string& error);
     void close();
 
-    bool is_open() const { return file_ != nullptr; }
+    bool is_open() const {
+#ifdef CMZ_RUST_CORE
+        return rust_handle_ != nullptr;
+#else
+        return file_ != nullptr;
+#endif
+    }
     const std::string& package_path() const { return package_path_; }
     const std::string& package_magic() const { return package_magic_; }
     const std::vector<StfsEntry>& entries() const { return entries_; }
@@ -54,6 +60,12 @@ public:
     std::uint64_t file_size() const { return file_size_; }
     std::uint32_t data_start() const { return data_start_; }
 
+#ifdef CMZ_RUST_CORE
+    // The Rust core (rust/cmz-core) owns the open package. source/cmz_rust.cpp
+    // implements this class on top of it.
+    void* rust_handle() const { return rust_handle_; }
+#endif
+
     static bool has_stfs_magic(const std::string& path);
 
 private:
@@ -65,6 +77,11 @@ private:
     bool seek_and_read(std::uint64_t offset, void* output, std::size_t length,
                        std::string& error) const;
 
+#ifdef CMZ_RUST_CORE
+    // Opaque handle to the Rust package object. The members below belong to the
+    // C++ core; both expose the same public interface.
+    mutable void* rust_handle_ = nullptr;
+#else
     static constexpr std::uint64_t kUnknownStreamPosition = ~std::uint64_t{0};
 
     mutable std::FILE* file_ = nullptr;
@@ -73,12 +90,15 @@ private:
     mutable std::uint64_t stream_position_ = kUnknownStreamPosition;
     // stdio buffer for file_. Must outlive the stream: released after fclose.
     std::vector<char> read_buffer_;
+#endif
     std::string package_path_;
     std::string package_magic_;
     std::vector<StfsEntry> entries_;
     std::uint64_t file_size_ = 0;
     std::uint32_t data_start_ = 0;
+#ifndef CMZ_RUST_CORE
     std::uint32_t hash_stride_ = 0;
+#endif
 };
 
 } // namespace cmz

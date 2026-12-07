@@ -4,6 +4,10 @@
 #include <cstdint>
 #include <cstring>
 
+// The Rust core (rust/cmz-core) provides this interface when CMZ_RUST_CORE is
+// defined; source/cmz_rust.cpp implements it in that configuration.
+#ifndef CMZ_RUST_CORE
+
 namespace cmz {
 namespace {
 
@@ -222,3 +226,5 @@ std::string content_directory_path(const StfsPackage& package) {
 }
 
 } // namespace cmz
+
+#endif // CMZ_RUST_CORE

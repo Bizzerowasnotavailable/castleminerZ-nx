@@ -7,6 +7,10 @@
 #include <limits>
 #include <utility>
 
+// The Rust core (rust/cmz-core) provides this interface when CMZ_RUST_CORE is
+// defined; source/cmz_rust.cpp implements it in that configuration.
+#ifndef CMZ_RUST_CORE
+
 namespace cmz {
 namespace {
 
@@ -473,3 +477,5 @@ bool StfsPackage::seek_and_read(std::uint64_t offset, void* output,
 }
 
 } // namespace cmz
+
+#endif // CMZ_RUST_CORE
