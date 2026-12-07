@@ -8,6 +8,16 @@ A Nintendo Switch homebrew port of the Xbox Live Indie Games release of
 > art, audio, or other copyrighted game data. You must supply your own Xbox 360
 > `LIVE`/STFS package. Do not open issues asking for game files.
 
+> [!NOTE]
+> This is the `rust` branch, and it is **optional**. Its only difference from
+> `main` is the Rust package core (`rust/cmz-core`), an experiment that replaces
+> the C++ STFS reader and game-image inspection. The game, the build steps and
+> the SD layout are unchanged, and `main` keeps the C++ core. The Rust core is
+> used only when its Switch archive exists, so a build without
+> `scripts/build-rust-core.sh` takes the same path as `main`. Branch history and
+> measurements are in [`JOURNEY.md`](JOURNEY.md) and
+> [`docs/rust-core.md`](docs/rust-core.md).
+
 ## Status
 
 **Version 0.5.2 is fully playable on a physical Switch** (owner testing). The
@@ -83,6 +93,7 @@ All settings are optional. Put them in `sdmc:/switch/castleminerz/config.ini`:
 logging = 0         ; write no logs at all, which runs smoother (default: logging on)
 audio_buffers = 3   ; audio buffers kept queued, 2-4 (default 4); fewer means lower sound latency
 saltynx = 0         ; do not publish the frame rate to SaltyNX tools (default: on)
+render_scale = 60   ; render the scene at 60% of the window size, 25-100 (default 75); lower is faster and blurrier
 ```
 
 With logging on, the game writes `host.log`, `perf.log` and `runtime.log` to
@@ -101,7 +112,8 @@ mono-nx into a libnx NRO. At runtime:
   filesystem. Nothing is extracted to the SD card.
 - Graphics run on SDL2, switch-mesa (OpenGL ES 3) and FNA3D. Ten
   project-authored effects replace the Xbox shader binaries. The scene renders
-  at 75% resolution and is scaled to 1280×720.
+  at 75% resolution by default and is scaled to 1280×720; the `render_scale`
+  setting trades sharpness for GPU time.
 - Audio runs on FAudio (XACT), with FFmpeg decoding the xWMA music. A
   project-owned SDL audio backend keeps the sound output fed.
 

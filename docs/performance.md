@@ -46,6 +46,8 @@ under a frame.
   filtering. The game and FNA still see a 1280×720 backbuffer, so menus keep
   their layout. This cuts fragment work by about 44% without changing the
   display mode. FNA3D accepts values from 25 to 100 and ignores anything else.
+  The host takes the value from `config.ini` (`render_scale`, 25-100, default
+  75) and records it in `host.log`, so the scale can change without a rebuild.
   Render targets are not scaled.
 
   A backbuffer readback (`GetBackBufferData`) still requests the game's
@@ -120,6 +122,7 @@ The same file holds two more keys. Both use the same rules as `logging`:
 ```ini
 audio_buffers = 3   ; audio buffers kept queued, 2-4 (default 4)
 saltynx = 0         ; do not publish the frame rate to SaltyNX tools
+render_scale = 60   ; render the scene at 60% of the window size, 25-100 (default 75)
 ```
 
 Fewer audio buffers lower the latency of sound effects (21 ms per buffer) and

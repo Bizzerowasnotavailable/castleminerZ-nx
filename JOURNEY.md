@@ -207,6 +207,31 @@ the game, so that is what moved.
   improvement, not a frame-rate fix. See
   [`docs/rust-core.md`](docs/rust-core.md).
 
+### GPU-bound frame times and a render-scale setting (December 7, 2026)
+
+The owner asked to target the GPU bottleneck for stock-clock play. The latest
+owner log with numbers is perf-test-5 (November 22, handheld, 75% scale):
+16.8-20.0 fps at the heaviest load, frame 50-59 ms, `present_ms` 27-34 ms,
+`gfx_ms` 9-10 ms, 1.2-1.4 M primitives in 430-490 draws, `main_cpu` 43-46%.
+That is the GPU: the main thread waits most of the frame, and the wait lands in
+`present_ms` because the faux backbuffer is first touched by the present blit.
+
+A rough fit of the two sessions that had numbers (1280x720: 68-83 ms, 960x540:
+about 50 ms, different views) gives roughly 41 ms of fill and 27 ms that does
+not shrink with resolution. The render scale is the one GPU lever this project
+owns, and on that fit alone it cannot reach 16.7 ms: even 25% (320x180) leaves
+the 27 ms floor. So two things follow. The scale becomes a setting, so the owner
+can measure which value holds 60 fps without a rebuild; and the floor (draw and
+vertex work from the game's own scene, which is user data) is the next thing to
+profile if resolution alone is not enough.
+
+- `render_scale = 25..100` in `sdmc:/switch/castleminerz/config.ini`, default
+  75, applied by the host through `CMZ_RENDER_SCALE` before FNA creates the
+  device. `host.log` records the value in use.
+- The 1280x720 game-visible backbuffer and the menus are unchanged; FNA3D's
+  faux backbuffer renders smaller and the present blit scales it up.
+- **Not verified:** no hardware run of a non-75 value yet.
+
 ### Audio fix and SaltyNX frame rate, 0.5.2 (November 22, 2026)
 
 The owner asked for both after the 0.5.1 hardware test. The workflow was to

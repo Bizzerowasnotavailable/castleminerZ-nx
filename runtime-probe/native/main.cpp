@@ -95,6 +95,8 @@ bool ensure_directory(const char* path) {
 //   logging = 0        turns all logging (host.log, perf.log, runtime.log) off
 //   audio_buffers = 3  audio buffers kept queued, 2-4 (default 4)
 //   saltynx = 0        does not publish the frame rate to SaltyNX tools
+//   render_scale = 60  render the scene at 60% of the window size, 25-100
+//                      (default 75); lower is faster and blurrier
 // Keys are case-insensitive, spaces around '=' are optional, sections are
 // ignored, and a later line wins. For the on/off keys, a value starting with 0
 // means off and anything else means on; a missing file or key keeps the
@@ -104,6 +106,7 @@ struct HostConfig {
     bool logging = true;
     int audio_buffers = 0; // 0: the audio backend's default
     bool saltynx = true;
+    int render_scale = 75; // percent of the window size, 25-100
 };
 
 bool key_is(const char* key, std::size_t length, const char* name) {
@@ -164,6 +167,12 @@ HostConfig read_host_config() {
             if (end != p && value >= 2 && value <= 4) {
                 config.audio_buffers = static_cast<int>(value);
             }
+        } else if (key_is(key, key_length, "render_scale")) {
+            char* end = nullptr;
+            const long value = std::strtol(p, &end, 10);
+            if (end != p && value >= 25 && value <= 100) {
+                config.render_scale = static_cast<int>(value);
+            }
         }
     }
     std::fclose(file);
@@ -193,7 +202,7 @@ std::string virtual_content_directory(const std::string& content_directory) {
     return "/game/" + name;
 }
 
-void configure_environment() {
+void configure_environment(const HostConfig& config) {
     // FNA picks SDL3 unless told otherwise, and its OpenGL backend only selects
     // GLES on a hard-coded platform list that does not include "Switch".
     setenv("FNA_PLATFORM_BACKEND", "SDL2", 1);
@@ -214,11 +223,14 @@ void configure_environment() {
     setenv("CMZ_REPLACEMENT_EFFECT_DIRECTORY", "romfs:/effects", 1);
     // BlockEffect samples the first environment slice at its exact texel center.
     setenv("CMZ_FIRST_ENVIRONMENT_SLICE_ONLY", "1", 1);
-    // Gameplay is GPU-bound on hardware. Render at 75% of the window size and
-    // let FNA3D's faux backbuffer scale the image up to 1280x720; this cuts the
-    // terrain fragment work nearly in half without changing the display mode.
-    // FNA reads this in the GraphicsDevice constructor.
-    setenv("CMZ_RENDER_SCALE", "75", 1);
+    // Gameplay is GPU-bound on hardware. Render at a percentage of the window
+    // size and let FNA3D's faux backbuffer scale the image up to 1280x720; this
+    // cuts the terrain fragment work without changing the display mode.
+    // config.ini render_scale overrides the 75% default (25-100). FNA reads this
+    // in the GraphicsDevice constructor.
+    char render_scale[8];
+    std::snprintf(render_scale, sizeof(render_scale), "%d", config.render_scale);
+    setenv("CMZ_RENDER_SCALE", render_scale, 1);
 
     // The base path is provided by sdl_paths.cpp, so this only keeps FNA from
     // preferring AppDomain.CurrentDomain.BaseDirectory if the order changes.
@@ -317,8 +329,10 @@ int main(int argc, char* argv[]) {
     }
 
     // Configure FNA before any managed type touches it.
-    configure_environment();
+    configure_environment(config);
     log_line("controller buttons: Nintendo labels (A=accept, B=back)");
+    log_line("render scale: %d%% of the window (config.ini render_scale; 25-100)",
+             config.render_scale);
 
     // Frame, FNA3D, GC and thread statistics go to perf.log; profile.ini in
     // the log directory additionally enables the sampling profiler. The SD card

@@ -20,6 +20,11 @@ in [`JOURNEY.md`](JOURNEY.md) and [`docs/performance.md`](docs/performance.md).
   archive once `scripts/build-rust-core.sh` has built it. The game itself is not
   rewritten: it is the user's own IL and is never redistributed. See
   [`docs/rust-core.md`](docs/rust-core.md).
+- **`render_scale` setting** (branch `rust`). `config.ini` sets the FNA3D render
+  scale (25-100, default 75) before the device is created, and `host.log`
+  records the value. The hardware logs in
+  [`docs/performance.md`](docs/performance.md) are mostly GPU wait, so a lower
+  scale trades sharpness for frame time without a rebuild.
 
 ### Changed
 
