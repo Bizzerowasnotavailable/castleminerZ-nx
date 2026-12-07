@@ -133,6 +133,15 @@ This builds and tests `cmztool`, which lists, verifies and privately extracts
 package files (`cmztool list|verify|extract <package> ...`). Keep extracted
 files in the ignored `private/` folder.
 
+The build orchestration is Python 3, standard library only, in `buildtool/`. Run
+it directly with `python -m buildtool --help`, or keep using the
+`scripts/*.ps1` files: they are thin shims that forward their parameters
+unchanged, so every documented command still works. The tools themselves are
+unchanged (cmztool, the relinker, AOT preparation, the effect compiler and the
+audits). `tools/icon-converter` is the one new build-time helper: GDI+ is not
+part of the .NET 8 shared framework, so the 256x256 hbmenu icon conversion moved
+into a small Windows-only tool.
+
 The STFS package reader, the package-validation checks and the path lookups
 under the game also have a Rust implementation in [`rust/`](rust), linked
 through a C ABI by `source/cmz_rust.cpp`. It is used automatically when `cargo`

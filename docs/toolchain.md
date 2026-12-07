@@ -36,7 +36,8 @@ From PowerShell:
 
 The script checks out pinned Git commits, validates the mono-nx release archive
 hashes before extraction, and optionally installs the hash-pinned Linux .NET
-SDK. It refuses to place the dependency workspace inside the repository and
+SDK. It is a shim over the Python orchestration; the same stage runs without
+PowerShell as `python -m buildtool setup --wsl-dotnet`. It refuses to place the dependency workspace inside the repository and
 does not download any CastleMiner Z content.
 
 To verify an existing workspace without fetching or changing revisions:

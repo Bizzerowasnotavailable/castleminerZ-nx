@@ -28,6 +28,13 @@ in [`JOURNEY.md`](JOURNEY.md) and [`docs/performance.md`](docs/performance.md).
 
 ### Changed
 
+- **Build orchestration is Python 3.** `buildtool/` replaces the PowerShell
+  pipeline stage for stage (setup, patches, native libraries, effects, relink,
+  AOT, link, prepare, verify, repository check) using the standard library only.
+  The `scripts/*.ps1` files are thin shims that forward their parameters, so the
+  documented commands are unchanged, and every native and managed tool is
+  untouched. `tools/icon-converter` is the one new helper: the 256x256 hbmenu
+  icon conversion needs GDI+, which is not in the .NET 8 shared framework.
 - **hbmenu icon by default.** `prepare-game.ps1` now reads the game's icon from
   your package header and embeds it, so `-Icon` is no longer needed. The
   repository still ships no game art. `-Icon` still works and overrides the
