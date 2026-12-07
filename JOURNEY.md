@@ -193,10 +193,18 @@ the game, so that is what moved.
   lookup 262 ns -> 62 ns, case-insensitive hit 1559 ns -> 142 ns, miss
   222 ns -> 182 ns. Sequential reads are unchanged (12 ms for 64 MiB from the
   page cache with either core), so the gain is in path resolution, not bytes.
-- **Not verified:** no NRO built with the Rust core has been run on the owner's
-  console or in Eden yet, so there is no hardware performance number. The game
-  is GPU-bound on retail hardware (`docs/performance.md`), so this is an I/O and
-  lookup improvement, not a frame-rate fix. See
+- **Built:** a private NRO with the Rust core linked, from the owner's package
+  (`scripts/prepare-game.ps1`, workspace `cmz-deps`, devkitA64, mono-nx rel-3
+  static AOT). It is 115,018,720 bytes, SHA-256
+  `65A97FD2CD23FC243DE9AB00E59487B76B4C4A4046228A21AF2A55A944133638`, prepared at
+  `sd-rust/switch/castleminerz.nro` (0.5.2 with the C++ core was 115,000,549
+  bytes). The build log names `libcmz_core_ffi.a` in the link, and the ELF and
+  NRO keep `cmz_core::stfs::Package` symbols and the crate's panic strings, so
+  the binary really carries the Rust core and not the C++ fallback.
+- **Not verified:** that NRO has not been run yet, on the owner's console or in
+  Eden, so there is no hardware performance number. The game is GPU-bound on
+  retail hardware (`docs/performance.md`), so this is an I/O and lookup
+  improvement, not a frame-rate fix. See
   [`docs/rust-core.md`](docs/rust-core.md).
 
 ### Audio fix and SaltyNX frame rate, 0.5.2 (November 22, 2026)
