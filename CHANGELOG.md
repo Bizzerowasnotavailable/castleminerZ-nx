@@ -20,6 +20,14 @@ in [`JOURNEY.md`](JOURNEY.md) and [`docs/performance.md`](docs/performance.md).
   archive once `scripts/build-rust-core.sh` has built it. The game itself is not
   rewritten: it is the user's own IL and is never redistributed. See
   [`docs/rust-core.md`](docs/rust-core.md).
+- **`backend` setting** (branch `deko3d`). `config.ini` key `backend` selects
+  `opengl` (default) or `deko3d`. `host.log` records the backend in use, and
+  says when a `deko3d` request fell back to OpenGL. The per-driver FNA3D
+  variables moved from `main.cpp` into
+  `runtime-probe/native/graphics_backend.cpp`, so a deko3d
+  driver only has to register as `Deko3D` and honour `CMZ_RENDER_SCALE`. No
+  deko3d driver exists yet, so the key falls back to OpenGL and says so. See
+  [`docs/graphics.md`](docs/graphics.md).
 - **`game_ms` and hitch notes in `perf.log`.** `game_ms` is the part of a frame
   outside FNA3D, so the categories now add up to `frame_ms`. A frame longer
   than 500 ms writes a `# hitch:` note with its gfx and present time, because

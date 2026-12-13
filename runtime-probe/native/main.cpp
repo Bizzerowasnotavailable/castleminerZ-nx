@@ -23,6 +23,7 @@ extern "C" {
 #include "core.h"
 }
 
+#include "graphics_backend.h"
 #include "host_paths.h"
 #include "local_profile.h"
 #include "perf_monitor.h"
@@ -97,6 +98,8 @@ bool ensure_directory(const char* path) {
 //   saltynx = 0        does not publish the frame rate to SaltyNX tools
 //   render_scale = 60  render the scene at 60% of the window size, 25-100
 //                      (default 75); lower is faster and blurrier
+//   backend = deko3d   graphics backend: opengl (default) or deko3d; a build
+//                      without a deko3d driver keeps opengl (docs/graphics.md)
 // Keys are case-insensitive, spaces around '=' are optional, sections are
 // ignored, and a later line wins. For the on/off keys, a value starting with 0
 // means off and anything else means on; a missing file or key keeps the
@@ -107,6 +110,7 @@ struct HostConfig {
     int audio_buffers = 0; // 0: the audio backend's default
     bool saltynx = true;
     int render_scale = 75; // percent of the window size, 25-100
+    CmzGraphicsBackend backend = CmzGraphicsBackend::OpenGL;
 };
 
 bool key_is(const char* key, std::size_t length, const char* name) {
@@ -173,6 +177,8 @@ HostConfig read_host_config() {
             if (end != p && value >= 25 && value <= 100) {
                 config.render_scale = static_cast<int>(value);
             }
+        } else if (key_is(key, key_length, "backend")) {
+            config.backend = cmz_graphics_backend_parse(p);
         }
     }
     std::fclose(file);
@@ -202,7 +208,10 @@ std::string virtual_content_directory(const std::string& content_directory) {
     return "/game/" + name;
 }
 
-void configure_environment(const HostConfig& config) {
+// Sets the FNA and FNA3D variables before any managed type runs, and returns
+// the graphics backend this build can use. A deko3d request answers OpenGL
+// when the driver is not compiled in; main() logs that.
+CmzGraphicsBackend configure_environment(const HostConfig& config) {
     // FNA picks SDL3 unless told otherwise, and its OpenGL backend only selects
     // GLES on a hard-coded platform list that does not include "Switch".
     setenv("FNA_PLATFORM_BACKEND", "SDL2", 1);
@@ -217,20 +226,13 @@ void configure_environment(const HostConfig& config) {
            "leftstick:b4,rightstick:b5,leftshoulder:b6,rightshoulder:b7,"
            "lefttrigger:b8,righttrigger:b9,leftx:a0,lefty:a1,rightx:a2,righty:a3,"
            "dpleft:b12,dpup:b13,dpright:b14,dpdown:b15,crc:f838,", 1);
-    setenv("FNA3D_FORCE_DRIVER", "OpenGL", 1);
-    setenv("FNA3D_OPENGL_FORCE_ES3", "1", 1);
-    setenv("FNA3D_OPENGL_WINDOW_DEPTHSTENCILFORMAT", "Depth24Stencil8", 1);
     setenv("CMZ_REPLACEMENT_EFFECT_DIRECTORY", "romfs:/effects", 1);
     // BlockEffect samples the first environment slice at its exact texel center.
     setenv("CMZ_FIRST_ENVIRONMENT_SLICE_ONLY", "1", 1);
-    // Gameplay is GPU-bound on hardware. Render at a percentage of the window
-    // size and let FNA3D's faux backbuffer scale the image up to 1280x720; this
-    // cuts the terrain fragment work without changing the display mode.
-    // config.ini render_scale overrides the 75% default (25-100). FNA reads this
-    // in the GraphicsDevice constructor.
-    char render_scale[8];
-    std::snprintf(render_scale, sizeof(render_scale), "%d", config.render_scale);
-    setenv("CMZ_RENDER_SCALE", render_scale, 1);
+    // Driver name, GLES hints and the render scale are per-driver, so they are
+    // set in one place: graphics_backend.cpp.
+    const CmzGraphicsBackend backend =
+        cmz_graphics_backend_configure(config.backend, config.render_scale);
 
     // The base path is provided by sdl_paths.cpp, so this only keeps FNA from
     // preferring AppDomain.CurrentDomain.BaseDirectory if the order changes.
@@ -242,6 +244,8 @@ void configure_environment(const HostConfig& config) {
     // therefore aborted mono_jit_init on hardware ("mono_valloc_aligned:
     // returned pointer ... is not aligned to 1000000") whenever the heap did
     // not happen to start on a 16 MB boundary.
+
+    return backend;
 }
 
 } // namespace
@@ -329,8 +333,14 @@ int main(int argc, char* argv[]) {
     }
 
     // Configure FNA before any managed type touches it.
-    configure_environment(config);
+    const CmzGraphicsBackend backend = configure_environment(config);
     log_line("controller buttons: Nintendo labels (A=accept, B=back)");
+    log_line("graphics backend: %s (config.ini backend; opengl or deko3d)",
+             cmz_graphics_backend_name(backend));
+    if (backend != config.backend) {
+        log_line("warning: this build has no deko3d driver; using %s (docs/graphics.md)",
+                 cmz_graphics_backend_name(backend));
+    }
     log_line("render scale: %d%% of the window (config.ini render_scale; 25-100)",
              config.render_scale);
 

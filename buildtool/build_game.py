@@ -14,6 +14,8 @@ from .relink import relink
 
 RUNTIME_HOST_FILES = (
     "main.cpp",
+    "graphics_backend.cpp",
+    "graphics_backend.h",
     "sdl_paths.cpp",
     "host_paths.h",
     "local_profile.cpp",

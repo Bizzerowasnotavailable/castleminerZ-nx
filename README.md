@@ -9,14 +9,14 @@ A Nintendo Switch homebrew port of the Xbox Live Indie Games release of
 > `LIVE`/STFS package. Do not open issues asking for game files.
 
 > [!NOTE]
-> This is the `rust` branch, and it is **optional**. Its only difference from
-> `main` is the Rust package core (`rust/cmz-core`), an experiment that replaces
-> the C++ STFS reader and game-image inspection. The game, the build steps and
-> the SD layout are unchanged, and `main` keeps the C++ core. The Rust core is
-> used only when its Switch archive exists, so a build without
-> `scripts/build-rust-core.sh` takes the same path as `main`. Branch history and
-> measurements are in [`JOURNEY.md`](JOURNEY.md) and
-> [`docs/rust-core.md`](docs/rust-core.md).
+> This is the `deko3d` branch, and it is **optional**. It starts from `rust`,
+> which replaces the C++ STFS reader and game-image inspection with the Rust
+> core in `rust/cmz-core`; the game, the build steps and the SD layout are
+> unchanged. On top of that, this branch adds the `backend` setting in
+> `config.ini` for a future deko3d graphics driver. That driver is not written
+> yet, so the game still runs on OpenGL. See
+> [`docs/graphics.md`](docs/graphics.md),
+> [`docs/rust-core.md`](docs/rust-core.md) and [`JOURNEY.md`](JOURNEY.md).
 
 ## Status
 
@@ -94,6 +94,7 @@ logging = 0         ; write no logs at all, which runs smoother (default: loggin
 audio_buffers = 3   ; audio buffers kept queued, 2-4 (default 4); fewer means lower sound latency
 saltynx = 0         ; do not publish the frame rate to SaltyNX tools (default: on)
 render_scale = 60   ; render the scene at 60% of the window size, 25-100 (default 75); lower is faster and blurrier
+backend = opengl    ; graphics backend: opengl (default) or deko3d; a build without a deko3d driver keeps opengl
 ```
 
 With logging on, the game writes `host.log`, `perf.log` and `runtime.log` to

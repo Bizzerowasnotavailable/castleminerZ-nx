@@ -129,6 +129,9 @@ XBLIG package.
 
 Only if switch-mesa cannot hold a playable frame rate:
 
+- [x] Select the backend in the host (`backend` in `config.ini`), with OpenGL
+  as the fallback while no deko3d driver is linked. Done on branch `deko3d`;
+  see [`graphics.md`](graphics.md#backend-selection-in-the-host-branch-deko3d).
 - [ ] Implement an `FNA3D_Driver` on deko3d (device, pipelines, buffers,
   textures, render targets, state objects, present, readback).
 - [ ] Add a Mojoshader→DKSH shader path.

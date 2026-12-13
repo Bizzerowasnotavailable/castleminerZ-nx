@@ -74,6 +74,22 @@ explicitly before `FNA3D_PrepareWindowAttributes()`.
   does not block anything, and no project code depends on the choice yet
   beyond the native host and the SDL2 build flags.
 
+### Backend selection in the host (branch `deko3d`)
+
+The host sets every FNA3D variable itself, so the backend is one setting:
+`config.ini` key `backend`, `opengl` (default) or `deko3d`. `host.log` records
+the backend in use, and says so when a `deko3d` request falls back.
+`runtime-probe/native/graphics_backend.cpp` owns everything that differs between
+drivers: `FNA3D_FORCE_DRIVER`, the GLES hints, the window depth/stencil format
+and `CMZ_RENDER_SCALE` (the render scale the driver applies). Nothing else in
+the host has to know which driver runs.
+
+No deko3d driver is linked today, so `backend = deko3d` falls back to OpenGL and
+says so in `host.log`. The build answers `CMZ_DEKO3D`; when a driver exists, the
+build defines it and links deko3d, and the same key selects it. A driver must
+register under the name `Deko3D` and honour `CMZ_RENDER_SCALE` the way the
+OpenGL driver does, so the rest of the host and the tests stay unchanged.
+
 ## How this is verified
 
 `runtime-probe/graphics` is a native-only NRO (no Mono, no managed code) that:

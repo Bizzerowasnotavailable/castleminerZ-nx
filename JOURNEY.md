@@ -90,6 +90,10 @@ Build a playable Nintendo Switch port of CastleMiner Z using Xbox 360 GOD/STFS p
 
 #### Graphics & Shaders
 - [x] FNA3D + Mesa + SDL2 native stack integration
+- [x] Backend selection in the host: `config.ini` key `backend` (branch
+      `deko3d`), with the per-driver FNA3D variables in
+      `runtime-probe/native/graphics_backend.cpp`. No deko3d driver is linked
+      yet, so a `deko3d` request falls back to OpenGL and says so in `host.log`.
 - [x] Ten project-authored replacement effects with MojoShader verification
 - [x] Hotbar item icons and held models now render correctly
 - [x] First-person held item renders in the correct lower-right pose using the
