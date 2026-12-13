@@ -194,6 +194,10 @@ std::atomic<uint64_t> g_frame_interval_ticks{0};
 // Longest interval since the last report; the report thread swaps it to 0.
 std::atomic<uint64_t> g_frame_interval_max{0};
 uint64_t g_last_present_end = 0;
+// FNA3D ticks at the previous present and the last hitch note, so a long frame
+// can say what it spent inside FNA3D.
+uint64_t g_last_gfx_total = 0;
+uint64_t g_last_hitch_note = 0;
 
 int frame_bin(uint64_t ticks) {
     const uint64_t us = ticks * 1000000ull / g_tick_freq;
@@ -291,6 +295,16 @@ void publish_gfx() {
     g_published_gfx.texture_bytes.store(g_main_gfx.texture_bytes, kRelaxed);
 }
 
+// Time in this frame's FNA3D calls, everything but present. Summed once per
+// frame, so the per-call path is unchanged.
+uint64_t gfx_ticks_total() {
+    uint64_t total = 0;
+    for (int slot = 0; slot < kGfxPresent; ++slot) {
+        total += g_main_gfx.ticks[slot];
+    }
+    return total;
+}
+
 void on_present(uint64_t start) {
     if (!g_enabled) {
         return;
@@ -303,6 +317,11 @@ void on_present(uint64_t start) {
     }
     g_main_gfx.calls[kGfxPresent] += 1;
     g_main_gfx.ticks[kGfxPresent] += end - start;
+
+    const uint64_t gfx_total = gfx_ticks_total();
+    const uint64_t frame_gfx = gfx_total - g_last_gfx_total;
+    g_last_gfx_total = gfx_total;
+
     if (g_last_present_end != 0) {
         const uint64_t interval = end - g_last_present_end;
         const int bin = frame_bin(interval);
@@ -310,6 +329,20 @@ void on_present(uint64_t start) {
         g_frame_interval_ticks.store(g_frame_interval_ticks.load(kRelaxed) + interval, kRelaxed);
         store_max(g_frame_interval_max, interval);
         g_frames.store(g_frames.load(kRelaxed) + 1, kRelaxed);
+
+        // A frame over half a second is a hitch. The categories cannot show
+        // where a frame spent time outside FNA3D, so say what this one did: the
+        // interval reports only carry a per-interval average. At most one note
+        // per second, so a bad patch cannot flood perf.log.
+        if (interval >= g_tick_freq / 2 && end - g_last_hitch_note >= g_tick_freq) {
+            g_last_hitch_note = end;
+            char text[160];
+            std::snprintf(text, sizeof(text),
+                          "hitch: %.0f ms frame, gfx %.1f ms, present %.1f ms",
+                          ticks_to_ms(interval), ticks_to_ms(frame_gfx),
+                          ticks_to_ms(end - start));
+            cmz_perf_note(text);
+        }
     }
     g_last_present_end = end;
     publish_gfx();
@@ -604,8 +637,9 @@ void write_report(std::FILE* log, const Snapshot& before, const Snapshot& after)
             }
         }
         const double per_frame = 1.0 / static_cast<double>(frames);
+        const double frame_ms = ticks_to_ms(after.frame_ticks - before.frame_ticks) * per_frame;
         line.add(" frame_ms avg=%.2f p50=%.2f p95=%.2f p99=%.2f max=%.2f over33=%llu",
-                 ticks_to_ms(after.frame_ticks - before.frame_ticks) * per_frame,
+                 frame_ms,
                  percentile_ms(counts, total, 0.50), percentile_ms(counts, total, 0.95),
                  percentile_ms(counts, total, 0.99), ticks_to_ms(max_interval),
                  static_cast<unsigned long long>(over_33));
@@ -616,9 +650,15 @@ void write_report(std::FILE* log, const Snapshot& before, const Snapshot& after)
                 gfx_ticks += after.gfx_ticks[slot] - before.gfx_ticks[slot];
             }
         }
-        line.add(" | gfx_ms=%.2f present_ms=%.2f",
-                 ticks_to_ms(gfx_ticks) * per_frame,
-                 ticks_to_ms(after.gfx_ticks[kGfxPresent] - before.gfx_ticks[kGfxPresent]) * per_frame);
+        const double gfx_ms = ticks_to_ms(gfx_ticks) * per_frame;
+        const double present_ms =
+            ticks_to_ms(after.gfx_ticks[kGfxPresent] - before.gfx_ticks[kGfxPresent]) * per_frame;
+        // The part of a frame that no FNA3D category can see: managed game
+        // logic, Mono, waiting on the filesystem. Without it the categories do
+        // not add up to frame_ms, which hid most of the heaviest sessions.
+        const double game_ms = frame_ms - gfx_ms - present_ms;
+        line.add(" | gfx_ms=%.2f present_ms=%.2f game_ms=%.2f",
+                 gfx_ms, present_ms, game_ms > 0.0 ? game_ms : 0.0);
         for (int slot = 0; slot < kGfxSlotCount; ++slot) {
             if (slot == kGfxPresent) {
                 continue;
@@ -734,7 +774,8 @@ void write_header(std::FILE* log) {
     std::fputs("# frame_ms: present-to-present interval. gfx_ms: main-thread time inside FNA3D "
                "calls per frame, excluding present. <category>=<ms per frame>/<calls per frame>; "
                "clear includes the wait for the next swap-chain buffer (vsync). present_ms: time "
-               "inside FNA3D_SwapBuffers. main_cpu: CPU time of the main thread over wall time. "
+               "inside FNA3D_SwapBuffers. game_ms: the rest of the frame, outside FNA3D. "
+               "main_cpu: CPU time of the main thread over wall time. "
                "gc pause_ms: stop-the-world time in the interval. audio: device callbacks in the "
                "interval, mixing time per callback, highest output sample, callbacks that output "
                "only silence, audio thread priority.\n",

@@ -18,6 +18,7 @@ Fields:
 | `frame_ms` | Present-to-present interval: average, p50/p95/p99, maximum, and how many frames took over 33.5 ms. Percentiles have 0.25 ms resolution below 50 ms. |
 | `gfx_ms` | Main-thread time per frame inside FNA3D calls, excluding present. |
 | `present_ms` | Time per frame inside `FNA3D_SwapBuffers`. |
+| `game_ms` | The rest of the frame: `frame_ms` minus `gfx_ms` and `present_ms`. This is managed game logic, Mono and anything outside FNA3D. Added December 2026; older logs do not have it. |
 | `<category>=a/b` | `a` ms per frame and `b` calls per frame for `draw`, `effect` (apply/technique/pass restore), `state` (blend, depth, rasterizer, viewport, scissor, vertex bindings), `sampler`, `upload` (vertex/index data), `texture` (texture data), `clear`, `target` (render targets, resolve), `resource` (create/dispose buffers and textures) and `readback` (GPU-to-CPU reads). |
 | `prims`, `upload_kb`, `texture_kb` | Primitives drawn, and vertex/index and texture bytes uploaded, per frame. |
 | `offthread` | FNA3D calls made by other threads in the interval and their total duration. FNA3D's OpenGL driver queues such calls and runs them only once per frame, inside `SwapBuffers`, so each one blocks its thread until the next present. |
@@ -31,6 +32,11 @@ framebuffer in a frame. The wait for a free buffer (vsync) is therefore counted
 under `clear`, normally in the frame's first `Clear`, not under `present_ms`.
 A `clear` close to the frame budget with low `main_cpu` means the game is
 waiting for vsync, not drawing.
+
+A frame longer than 500 ms also writes a `# hitch:` note with that frame's
+gfx and present time. The interval figures cannot show where one long frame
+went, and these sessions had frames of 1.2 s and 2.3 s. Notes are limited to
+one per second.
 
 FNA3D runs FNA3D calls made by other threads on the main thread. Upstream does
 that only once per frame, in `SwapBuffers`; the port's FNA3D patch also runs
@@ -181,6 +187,52 @@ The ELF, map and profile contain or describe private game code; never commit or
 publish them.
 
 ## Findings so far
+
+**Hardware, firmware 23.5.0, handheld (December 2026, 75% render scale).** A
+120 s session: title screen, world entry, then play. Per-frame figures are from
+`perf.log`:
+
+| Phase | Frame time p50 | Load per frame | Main thread |
+| --- | --- | --- | --- |
+| menus, t=5-20 s | 16.75 ms | 1-6 draws | 17-47% |
+| world entry, t=25-35 s | 16.75 ms, with one frame of 1157 ms and one of 2314 ms | up to 0.35 M primitives | 31-49% |
+| heavy play, t=50-115 s | 33.5-50.0 ms | 0.79-1.29 M primitives, 274-458 draws | 36-52% |
+| lighter play, t=120 s | 16.75 ms | 0.63 M primitives | 63% |
+
+- **Frame times land on the refresh.** p50 is exactly 16.75, 33.50 or 50.00 ms:
+one, two or three intervals of the 60 Hz panel, never in between. In heavy play
+47-93% of the frames take more than 33.5 ms and the median is 50 ms, so the
+game shows 20-25 fps. Because a frame that misses a deadline waits a whole
+extra interval, a small saving can show as no gain at all, and a saving of
+about 16 ms per frame is what moves a 50 ms scene to 33.5 ms. At the
+33.5/50 ms boundary a few milliseconds are enough.
+- **Where a heavy frame goes.** `present_ms` (waiting for a swap-chain buffer)
+varied from 9 to 29 ms, `gfx_ms` from 3 to 9 ms, and the rest of the frame from
+3 to 16 ms. That rest was invisible before `game_ms` existed.
+- **Calls cost, not pixels.** Draw, state and effect cost 5.5-9.1 ms of main
+thread time per frame: 9.2-9.6 us per draw, about 3.2 us per state call and
+3.3 us per effect call. Heavy play issues 274-458 draws and 565-926 state
+calls per frame. `graphics.md` already warns that switch-mesa is CPU-heavy for
+state changes.
+- **Streaming is not the load.** `upload_kb` stayed at 19-29, `texture_kb` at 0
+and `readback` at 0 for the whole session. The 70-956 `offthread` calls per
+interval blocked their threads for 0.4-8.1 s in total.
+- **GC is not the problem in play:** no collection from t=50 s on. World entry
+had 22 collections and 62.7 ms of stop-the-world time in one interval, at the
+same time as the two multi-second frames.
+- **Audio stayed fed:** `underruns=0`, `drops=0`, 0.31-0.55 ms of mixing per
+callback.
+
+Changes made from this log:
+
+- `BlockEffect.fx` draws the terrain and the entities, so it shades most pixels.
+It no longer does three pieces of per-pixel work: `pow(x, 24)` is now five
+multiplies, the light direction is normalised per vertex instead of twice per
+pixel, and the normal is no longer re-normalised per pixel. The values are the
+same; only the cost changes.
+- `perf.log` gained `game_ms` and the `# hitch:` note, so the next session shows
+the 14-18 ms per frame that no FNA3D category accounts for, and what a
+multi-second stall was doing.
 
 **Eden, title screen (November 21).** The main thread waits for vsync most of
 the frame. Worker threads issue hundreds of FNA3D calls per second, and each

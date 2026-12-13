@@ -64,6 +64,10 @@ struct BlockVertex {
     float2 UV : TEXCOORD1;
     float3 Normal : TEXCOORD2;
     float2 Light : TEXCOORD3;
+    // The sun direction is one uniform for the whole draw, so it is normalised
+    // once per vertex instead of twice per pixel (see BlockPS). Interpolating a
+    // value that is equal on every vertex of a face gives that value back.
+    float3 LightDir : TEXCOORD4;
 };
 
 BlockVertex MakeVertex(float3 position, int face, int corner, float tile, float2 light) {
@@ -74,6 +78,7 @@ BlockVertex MakeVertex(float3 position, int face, int corner, float tile, float2
     output.UV = float2(fmod(tile, 8), floor(tile / 8)) * 0.125 + VertexUVs[corner].xy;
     float3 normal = mul(FaceMatrices[face], float4(0, 0, -1, 0)).xyz;
     output.Normal = normalize(mul(float4(normal, 0), World).xyz);
+    output.LightDir = normalize(LightDirection);
     output.Light = saturate(light);
     return output;
 }
@@ -102,14 +107,23 @@ float4 BlockPS(BlockVertex input, uniform bool metal, uniform bool water,
     if (reflection) clip(input.WorldPosition.y - WaterLevel);
     float4 diffuse = tex2D(DiffuseAlphaSampler, input.UV);
     clip(diffuse.a - 0.01);
-    float3 normal = normalize(input.Normal);
+    // input.Normal is already unit length: the vertex shader normalises it and
+    // every vertex of a face carries the same value. Re-normalising it here
+    // cost an rsqrt per pixel for no change.
+    float3 normal = input.Normal;
     float3 toEye = normalize(EyePosition - input.WorldPosition + float3(0, 0, 0.0001));
-    float lambert = saturate(dot(normal, normalize(LightDirection)));
+    float lambert = saturate(dot(normal, input.LightDir));
     float3 lighting = (AmbientSun * 0.35 + SunLight * (0.25 + lambert * 0.4)) * input.Light.x;
     lighting += TorchLight * input.Light.y;
     float3 color = diffuse.rgb * max(lighting, float3(0.015, 0.015, 0.015));
     float4 specular = tex2D(NormalSpecSampler, input.UV);
-    float highlight = pow(saturate(dot(reflect(-normalize(LightDirection), normal), toEye)), 24);
+    // x^24 by repeated squaring: five multiplies instead of exp2/log2, which the
+    // Switch GPU runs at a quarter rate. Same value, one rounding step less.
+    float specularBase = saturate(dot(reflect(-input.LightDir, normal), toEye));
+    float specular2 = specularBase * specularBase;
+    float specular4 = specular2 * specular2;
+    float specular8 = specular4 * specular4;
+    float highlight = specular8 * specular8 * specular8;
     color += SunSpecular * highlight * specular.a * input.Light.x * 0.25;
     if (metal) {
         float4 material = tex2D(MetalLightSampler, input.UV);

@@ -20,6 +20,10 @@ in [`JOURNEY.md`](JOURNEY.md) and [`docs/performance.md`](docs/performance.md).
   archive once `scripts/build-rust-core.sh` has built it. The game itself is not
   rewritten: it is the user's own IL and is never redistributed. See
   [`docs/rust-core.md`](docs/rust-core.md).
+- **`game_ms` and hitch notes in `perf.log`.** `game_ms` is the part of a frame
+  outside FNA3D, so the categories now add up to `frame_ms`. A frame longer
+  than 500 ms writes a `# hitch:` note with its gfx and present time, because
+  the 5 s interval figures cannot show where a single multi-second frame went.
 - **`render_scale` setting** (branch `rust`). `config.ini` sets the FNA3D render
   scale (25-100, default 75) before the device is created, and `host.log`
   records the value. The hardware logs in
@@ -31,6 +35,14 @@ was tested by the owner and works.
 
 ### Changed
 
+- **Cheaper `BlockEffect` pixel shader.** The shader draws the terrain and the
+  entities, so it shades most pixels of a heavy scene. Three pieces of per-pixel
+  work are gone: `pow(x, 24)` became five multiplies, the sun direction is
+  normalised once per vertex instead of twice per pixel, and the normal is no
+  longer re-normalised per pixel. The values do not change and the effect's
+  parameters, techniques and passes are untouched. From the December hardware
+  log, where the GPU is the limit (see
+  [`docs/performance.md`](docs/performance.md)).
 - **Build orchestration is Python 3.** `buildtool/` replaces the PowerShell
   pipeline stage for stage (setup, patches, native libraries, effects, relink,
   AOT, link, prepare, verify, repository check) using the standard library only.
